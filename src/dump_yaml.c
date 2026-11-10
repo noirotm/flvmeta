@@ -168,8 +168,14 @@ static int yaml_on_tag(flv_tag * tag, flv_parser * parser) {
     const char * str;
     yaml_emitter_t * emitter;
     yaml_event_t event;
-    char buffer[20];
+    file_offset_t offset;
+    int offset_length;
+    char buffer[32];
 
+    offset = flv_get_current_tag_offset(parser->stream);
+    if (offset < 0) {
+        return ERROR_INVALID_TAG;
+    }
     emitter = (yaml_emitter_t *)parser->user_data;
 
     str = dump_string_get_tag_type(tag);
@@ -201,11 +207,15 @@ static int yaml_on_tag(flv_tag * tag, flv_parser * parser) {
     yaml_emitter_emit(emitter, &event);
 
     /* offset */
+    offset_length = snprintf(buffer, sizeof(buffer),
+        "%" FILE_OFFSET_PRINTF_FORMAT "d", FILE_OFFSET_PRINTF_TYPE(offset));
+    if (offset_length < 0 || (size_t)offset_length >= sizeof(buffer)) {
+        return ERROR_INVALID_TAG;
+    }
     yaml_scalar_event_initialize(&event, NULL, NULL, (yaml_char_t*)"offset", 6, 1, 1, YAML_ANY_SCALAR_STYLE);
     yaml_emitter_emit(emitter, &event);
 
-    sprintf(buffer, "%" FILE_OFFSET_PRINTF_FORMAT "u", FILE_OFFSET_PRINTF_TYPE(parser->stream->current_tag_offset));
-    yaml_scalar_event_initialize(&event, NULL, NULL, (yaml_char_t*)buffer, (int)strlen(buffer), 1, 1, YAML_ANY_SCALAR_STYLE);
+    yaml_scalar_event_initialize(&event, NULL, NULL, (yaml_char_t*)buffer, offset_length, 1, 1, YAML_ANY_SCALAR_STYLE);
     yaml_emitter_emit(emitter, &event);
 
     return OK;
